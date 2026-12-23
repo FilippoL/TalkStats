@@ -1,5 +1,5 @@
 from google.cloud import firestore
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 class FirestoreClient:
     def __init__(self):
@@ -53,6 +53,12 @@ class FirestoreClient:
 
             doc_ref = collection.document(doc_id)
 
+            # A real timestamp, so a Firestore TTL rule can delete the document.
+            # TTL does not cascade: every message chunk needs its own.
+            expiry = {}
+            if ttl_seconds:
+                expiry['expires_at'] = datetime.now(timezone.utc) + timedelta(seconds=ttl_seconds)
+
             # Handle large messages by storing in subcollection
             messages = data.pop('messages', None)
             if messages:
@@ -79,8 +85,8 @@ class FirestoreClient:
                 # Store in chunks of 100 messages per document
                 for i in range(0, len(messages), 100):
                     chunk = messages[i:i+100]
-                    chunk_doc = subcollection_ref.document(f'chunk_{i//100}')
-                    batch.set(chunk_doc, {'messages': chunk})
+                    chunk_doc = subcollection_ref.document(f'chunk_{i//100:05d}')
+                    batch.set(chunk_doc, {'messages': chunk, **expiry})
                     batch_count += 1
                     
                     # Commit every 10 chunks to avoid payload size limits
@@ -96,9 +102,7 @@ class FirestoreClient:
                 print(f"[INFO] Stored {len(messages)} messages in {(len(messages) + 99) // 100} chunks")
 
             # Store metadata
-            if ttl_seconds:
-                data['expires_at'] = (datetime.utcnow() + timedelta(seconds=ttl_seconds)).isoformat()
-
+            data.update(expiry)
             doc_ref.set(data)
             print(f"[INFO] Firestore set successful for {key}")
             return True
@@ -134,8 +138,7 @@ class FirestoreClient:
 
             # Check expiration
             if 'expires_at' in data:
-                expires_at = datetime.fromisoformat(data['expires_at'])
-                if datetime.utcnow() > expires_at:
+                if datetime.now(timezone.utc) > data['expires_at']:
                     # Delete expired document and subcollection
                     self._delete_with_subcollection(doc_ref)
                     return None

@@ -39,6 +39,17 @@ frontend_path = os.path.abspath(frontend_path)
 
 logger = logging.getLogger("uvicorn")
 
+
+def safe_static_file(root: str, path: str):
+    """Real path of `path` if it is a file inside `root`, else None."""
+    root = os.path.realpath(root)
+    # The URL can carry "..", a leading "/" or point at a symlink.
+    target = os.path.realpath(os.path.join(root, path))
+    if os.path.commonpath([root, target]) == root and os.path.isfile(target):
+        return target
+    return None
+
+
 if os.path.exists(frontend_path):
     logger.info(f"Frontend path found: {frontend_path}")
     # Serve static assets (JS, CSS, etc.)
@@ -62,8 +73,8 @@ if os.path.exists(frontend_path):
             raise HTTPException(status_code=404, detail="API endpoint not found")
         
         # Check if it's a file that exists
-        file_path = os.path.join(frontend_path, full_path)
-        if os.path.exists(file_path) and os.path.isfile(file_path):
+        file_path = safe_static_file(frontend_path, full_path)
+        if file_path:
             return FileResponse(file_path)
         
         # Otherwise serve index.html for SPA routing

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useStats, getLanguage } from '../hooks/useStats';
-import { StatsResponse, WordFrequencyResponse, InsightResponse, EmojiStatsResponse, AuthorStats, Insight, EmojiItem, AuthorEmojiStats, ConsecutiveStreak, ClimaxInstance, TimeSeriesDataPoint } from '../types';
+import { StatsResponse, WordFrequencyResponse, InsightResponse, EmojiStatsResponse, AuthorStats, EmojiItem, AuthorEmojiStats, ConsecutiveStreak, ClimaxInstance, TimeSeriesDataPoint } from '../types';
 import { getTranslations, t, Language } from '../i18n/translations';
 import { StatsCard } from './StatsCard';
 import { AuthorSelector } from './AuthorSelector';
@@ -108,7 +108,7 @@ export function Dashboard({ onSessionExpired }: DashboardProps) {
       const mappedStats = applyAuthorMapping(statsData);
       setStats(mappedStats);
       setWordFreq(wordFreqData); // Word frequency doesn't need mapping as it's global
-      setInsights(applyInsightsMapping(insightsData, mappedStats));
+      setInsights(insightsData);
       setEmojiStats(applyEmojiMapping(emojiData));
       setRefreshProgress(100);
     } catch (err: unknown) {
@@ -410,45 +410,6 @@ export function Dashboard({ onSessionExpired }: DashboardProps) {
       
       mappedData.by_author = mergedByAuthor;
     }
-    
-    return mappedData;
-  };
-
-  // Apply author filtering to insights - recalculate stats based on filtered authors
-  const applyInsightsMapping = (insightsData: InsightResponse | null, statsData: StatsResponse | null): InsightResponse | null => {
-    if (!insightsData || !insightsData.insights || !statsData) {
-      return insightsData;
-    }
-    
-    const mappedData = JSON.parse(JSON.stringify(insightsData));
-    
-    // Recalculate insights based on filtered stats
-    // Update insights to reflect the currently visible data
-    mappedData.insights = mappedData.insights.map((insight: Insight): Insight => {
-      const updatedInsight: Insight = { ...insight };
-      
-      // Update total messages insight
-      if (insight.category === 'total_messages' || insight.title?.includes('Total Messages') || insight.title?.includes('Messaggi')) {
-        updatedInsight.value = statsData.total_messages;
-        updatedInsight.description = `${statsData.total_messages} messages from ${statsData.total_authors} authors`;
-      }
-      // Update unique authors insight
-      else if (insight.category === 'unique_authors' || insight.title?.includes('Unique Authors') || insight.title?.includes('Autori')) {
-        updatedInsight.value = statsData.total_authors;
-        updatedInsight.description = `${statsData.total_authors} authors in conversation`;
-      }
-      // Update average message length insight
-      else if (insight.category === 'avg_message_length' || insight.title?.includes('Average') || insight.title?.includes('Lunghezza')) {
-        const totalChars = statsData.author_stats.reduce((sum: number, s: AuthorStats) => sum + s.total_chars, 0);
-        const totalMsgs = statsData.author_stats.reduce((sum: number, s: AuthorStats) => sum + s.message_count, 0);
-        if (totalMsgs > 0) {
-          updatedInsight.value = Math.round(totalChars / totalMsgs);
-          updatedInsight.description = `Average of ${updatedInsight.value} characters per message`;
-        }
-      }
-      
-      return updatedInsight;
-    });
     
     return mappedData;
   };

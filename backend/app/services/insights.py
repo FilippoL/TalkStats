@@ -224,10 +224,11 @@ class InsightsGenerator:
         # Activity over time trend
         timestamps = [m.timestamp for m in self.user_messages]
         if len(timestamps) > 1:
-            # Compare first and second half
-            mid_point = len(timestamps) // 2
-            first_half = len([t for t in timestamps[:mid_point]])
-            second_half = len([t for t in timestamps[mid_point:]])
+            # Halves of the time span: halves of the message list are always equal.
+            start, end = min(timestamps), max(timestamps)
+            middle = start + (end - start) / 2
+            first_half = sum(t < middle for t in timestamps)
+            second_half = sum(t > middle for t in timestamps)
             if second_half > first_half:
                 trend = self.tr['trend_increasing']
             elif first_half > second_half:

@@ -9,7 +9,7 @@ from .api.routes import router
 
 app = FastAPI(
     title="WhatsApp Conversation Analyzer",
-    description="API for analyzing WhatsApp chat exports",
+    description="Share links for WhatsApp chat reports",
     version="1.0.0"
 )
 

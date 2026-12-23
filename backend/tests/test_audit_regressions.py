@@ -2,14 +2,8 @@ from datetime import datetime
 
 import pytest
 
-from app.models.message import Message
-from app.parsers.whatsapp import WhatsAppParser
 from app.services.firestore_client import firestore_client
-from app.services.insights import InsightsGenerator
 
-
-def parse(text):
-    return WhatsAppParser().parse(text)
 
 
 @pytest.mark.parametrize("path", ["/etc/passwd", "../secret.txt", "a/../../secret.txt", "link"])
@@ -99,60 +93,3 @@ def test_every_document_carries_a_timestamp_for_the_ttl_rule(store):
 def test_expired_session_is_not_returned(store):
     firestore_client.set("session:a", {"messages": [1]}, -60)
     assert firestore_client.get("session:a") is None
-
-
-def trend(timestamps):
-    messages = [Message(timestamp=t, author="Ann", content="x") for t in timestamps]
-    return next(i.value for i in InsightsGenerator(messages).generate_insights().insights
-                if i.title == "Activity Trend")
-
-
-def test_trend_compares_time_halves_not_message_halves():
-    busy_start = [datetime(2024, 1, d) for d in range(1, 10)] + [datetime(2024, 6, 20)]
-    busy_end = [datetime(2024, 1, 1)] + [datetime(2024, 6, d) for d in range(1, 10)]
-    assert trend(busy_start) == "decreasing"
-    assert trend(busy_end) == "increasing"
-    assert trend([datetime(2024, 1, 1)] * 3) == "stable"
-
-
-@pytest.mark.parametrize("line", [
-    "3/25/24, 9:15 PM - Ann: hello",
-    "[25/03/24, 9:15:02\u202fPM] Ann: hello",
-    "25/03/24, 21:15 - Ann: hello",
-])
-def test_reads_12_and_24_hour_clocks_from_the_first_line(line):
-    [message] = parse(line)
-    assert (message.timestamp.hour, message.content) == (21, "hello")
-
-
-def test_midnight_and_noon_in_12_hour_clock():
-    hours = [m.timestamp.hour for m in parse("3/25/24, 12:00 AM - A: x\n3/25/24, 12:00 PM - A: y")]
-    assert hours == [0, 12]
-
-
-def test_one_date_order_for_the_whole_file():
-    us = parse("3/4/24, 10:00 - Ann: a\n3/25/24, 10:00 - Ann: b")
-    assert [m.timestamp.month for m in us] == [3, 3]
-    assert parse("3/4/24, 10:00 - Ann: a")[0].timestamp.month == 4
-
-
-def test_impossible_date_is_text_not_a_message_dated_today():
-    [message] = parse("25/03/24, 10:00 - Ann: a\n99/99/24, 10:00 - Ann: b")
-    assert message.content == "a\n99/99/24, 10:00 - Ann: b"
-
-
-@pytest.mark.parametrize("text,media", [
-    ("\u200eimage omitted", True),
-    ("<Media omitted>", True),
-    ("<Media omessi>", True),
-    ("immagine omessa", True),
-    ("report.pdf \u2022 2 pages \u200edocument omitted", True),
-    ("we lost the social media omitted stuff", False),
-])
-def test_media_marker(text, media):
-    assert parse(f"[25/03/24, 10:00:00] Ann: {text}")[0].is_media is media
-
-
-def test_encryption_notice_does_not_make_the_group_an_author():
-    messages = parse("[25/03/24, 10:00:00] My Group: \u200eMessages and calls are end-to-end encrypted.")
-    assert [(m.author, m.is_system) for m in messages] == [("System", True)]

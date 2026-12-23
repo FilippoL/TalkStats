@@ -4,7 +4,6 @@ import jsPDF from 'jspdf';
 export type ExportSection = 
   | 'bestemmiometro'
   | 'message-timeline'
-  | 'hourly-timeline'
   | 'author-activity'
   | 'message-length'
   | 'word-frequency'
@@ -22,7 +21,6 @@ interface ExportOptions {
 const SECTION_IDS: Record<ExportSection, string> = {
   'bestemmiometro': 'chart-bestemmiometro',
   'message-timeline': 'chart-message-timeline',
-  'hourly-timeline': 'chart-hourly-timeline',
   'author-activity': 'chart-author-activity',
   'message-length': 'chart-message-length',
   'word-frequency': 'chart-word-frequency',
@@ -36,6 +34,17 @@ const SECTION_IDS: Record<ExportSection, string> = {
  * Exports selected dashboard sections to PDF
  */
 export async function exportToPDF(options: ExportOptions): Promise<void> {
+  // The PDF is always printed on white, whatever theme is on screen.
+  const theme = document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = 'light';
+  try {
+    await renderPDF(options);
+  } finally {
+    document.documentElement.dataset.theme = theme;
+  }
+}
+
+async function renderPDF(options: ExportOptions): Promise<void> {
   const { sections, filename = 'whatsapp-stats', quality = 2 } = options;
   
   const pdf = new jsPDF({

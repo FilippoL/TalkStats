@@ -40,6 +40,7 @@ export interface StatsResponse {
     by_author?: Record<string, TimeSeriesDataPoint[]>;
     hourly?: TimeSeriesDataPoint[];
     message_lengths?: number[];
+    heatmap?: number[][];
     bestemmiometro?: BestemmiometroData;
   };
 }

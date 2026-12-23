@@ -3,6 +3,19 @@ export type Language = 'it' | 'en';
 
 export const translations = {
   it: {
+    recap: '{messages} messaggi tra {people} persone',
+    span: 'Dal {from} al {to}.',
+    whoTalks: 'Chi parla di più',
+    whenYouTalk: 'Quando vi scrivete',
+    overTime: 'Nel tempo',
+    who: 'Persone',
+    words: 'Parole',
+    emojiSection: 'Emoji',
+    mediaSection: 'Media',
+    charsAvg: '{n} caratteri in media',
+    mediaShare: '{count} messaggi multimediali, il {pct}% del totale.',
+    busiest: 'Il momento più attivo è {day} alle {hour}:00.',
+    showMore: 'Mostra altro',
     // App level
     buyMeCoffee: 'Offrimi un caffè',
     uploadNewFile: 'Carica Nuovo File',
@@ -139,6 +152,19 @@ export const translations = {
     cancel: 'Annulla',
   },
   en: {
+    recap: '{messages} messages between {people} people',
+    span: 'From {from} to {to}.',
+    whoTalks: 'Who talks the most',
+    whenYouTalk: 'When you talk',
+    overTime: 'Over time',
+    who: 'People',
+    words: 'Words',
+    emojiSection: 'Emojis',
+    mediaSection: 'Media',
+    charsAvg: '{n} characters on average',
+    mediaShare: '{count} media messages, {pct}% of all.',
+    busiest: 'Your busiest moment is {day} at {hour}:00.',
+    showMore: 'Show more',
     // App level
     buyMeCoffee: 'Buy me a coffee',
     uploadNewFile: 'Upload New File',

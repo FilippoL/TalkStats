@@ -11,13 +11,12 @@ interface ExportModalProps {
 
 const SECTION_OPTIONS: { id: ExportSection; labelKey: string }[] = [
   { id: 'message-timeline', labelKey: 'messageTimeline' },
-  { id: 'hourly-timeline', labelKey: 'messagesByHour' },
   { id: 'author-activity', labelKey: 'authorActivity' },
-  { id: 'message-length', labelKey: 'messageLengthStats' },
+  { id: 'message-length', labelKey: 'avgMessageLength' },
   { id: 'word-frequency', labelKey: 'mostFrequentWords' },
   { id: 'emoji-stats', labelKey: 'emojiStatistics' },
   { id: 'media-stats', labelKey: 'mediaStatistics' },
-  { id: 'heatmap', labelKey: 'activityHeatmap' },
+  { id: 'heatmap', labelKey: 'whenYouTalk' },
   { id: 'bestemmiometro', labelKey: 'bestemmiometroTitle' },
 ];
 
@@ -64,7 +63,7 @@ export function ExportModal({ isOpen, onClose, lang, hasBestemmiometro }: Export
   );
 
   return (
-    <div style={{
+    <div className="overlay" style={{
       position: 'fixed',
       top: 0,
       left: 0,
@@ -76,7 +75,7 @@ export function ExportModal({ isOpen, onClose, lang, hasBestemmiometro }: Export
       justifyContent: 'center',
       zIndex: 1000,
     }}>
-      <div style={{
+      <div className="modal" style={{
         backgroundColor: 'white',
         borderRadius: '8px',
         padding: '24px',
@@ -95,7 +94,6 @@ export function ExportModal({ isOpen, onClose, lang, hasBestemmiometro }: Export
               name="exportType"
               checked={exportType === 'full'}
               onChange={() => setExportType('full')}
-              style={{ marginRight: '10px' }}
             />
             <span>{tr.exportFullReport}</span>
           </label>
@@ -107,7 +105,6 @@ export function ExportModal({ isOpen, onClose, lang, hasBestemmiometro }: Export
                 name="exportType"
                 checked={exportType === 'bestemmiometro'}
                 onChange={() => setExportType('bestemmiometro')}
-                style={{ marginRight: '10px' }}
               />
               <span>{tr.exportBestemmiometroOnly}</span>
             </label>
@@ -119,7 +116,6 @@ export function ExportModal({ isOpen, onClose, lang, hasBestemmiometro }: Export
               name="exportType"
               checked={exportType === 'selected'}
               onChange={() => setExportType('selected')}
-              style={{ marginRight: '10px' }}
             />
             <span>{tr.exportSelected}</span>
           </label>
@@ -137,18 +133,11 @@ export function ExportModal({ isOpen, onClose, lang, hasBestemmiometro }: Export
             {availableSections.map(({ id, labelKey }) => (
               <label 
                 key={id}
-                style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  marginBottom: '8px',
-                  cursor: 'pointer',
-                }}
               >
                 <input
                   type="checkbox"
                   checked={selectedSections.includes(id)}
                   onChange={() => toggleSection(id)}
-                  style={{ marginRight: '10px' }}
                 />
                 <span>{(tr as Record<string, string>)[labelKey] || labelKey}</span>
               </label>
@@ -159,32 +148,15 @@ export function ExportModal({ isOpen, onClose, lang, hasBestemmiometro }: Export
         {/* Action Buttons */}
         <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
           <button
+            className="btn btn-quiet"
             onClick={onClose}
-            style={{
-              padding: '10px 20px',
-              backgroundColor: '#6c757d',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer',
-            }}
           >
             {tr.close}
           </button>
           <button
+            className="btn"
             onClick={handleExport}
             disabled={isExporting || (exportType === 'selected' && selectedSections.length === 0)}
-            style={{
-              padding: '10px 20px',
-              backgroundColor: isExporting ? '#ccc' : '#007bff',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: isExporting ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
           >
             {isExporting ? tr.exporting : tr.exportPDF}
           </button>

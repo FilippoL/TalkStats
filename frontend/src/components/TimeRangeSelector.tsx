@@ -22,63 +22,24 @@ export function TimeRangeSelector({
   const tr = getTranslations(lang);
   
   return (
-    <div style={{ marginBottom: '20px', display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
-      <div>
-        <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>
-          {tr.timeGrouping}
-        </label>
-        <select
-          value={timeGroup}
-          onChange={(e) => onTimeGroupChange(e.target.value)}
-          style={{
-            padding: '6px 12px',
-            border: '1px solid #ccc',
-            borderRadius: '4px',
-            fontSize: '14px',
-          }}
-        >
+    <div className="range">
+      <label>
+        {tr.timeGrouping}
+        <select value={timeGroup} onChange={e => onTimeGroupChange(e.target.value)}>
           <option value="hour">{tr.hour}</option>
           <option value="day">{tr.day}</option>
           <option value="week">{tr.week}</option>
           <option value="month">{tr.month}</option>
         </select>
-      </div>
-      
-      <div>
-        <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>
-          {tr.startDate}
-        </label>
-        <input
-          type="date"
-          value={startDate || ''}
-          onChange={(e) => onStartDateChange(e.target.value)}
-          style={{
-            padding: '6px 12px',
-            border: '1px solid #ccc',
-            borderRadius: '4px',
-            fontSize: '14px',
-          }}
-        />
-      </div>
-      
-      <div>
-        <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold' }}>
-          {tr.endDate}
-        </label>
-        <input
-          type="date"
-          value={endDate || ''}
-          onChange={(e) => onEndDateChange(e.target.value)}
-          style={{
-            padding: '6px 12px',
-            border: '1px solid #ccc',
-            borderRadius: '4px',
-            fontSize: '14px',
-          }}
-        />
-      </div>
+      </label>
+      <label>
+        {tr.startDate}
+        <input type="date" value={startDate || ''} onChange={e => onStartDateChange(e.target.value)} />
+      </label>
+      <label>
+        {tr.endDate}
+        <input type="date" value={endDate || ''} onChange={e => onEndDateChange(e.target.value)} />
+      </label>
     </div>
   );
 }
-
-

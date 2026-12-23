@@ -1,7 +1,6 @@
 import re
 from datetime import datetime
 from typing import List, Optional
-from dateutil import parser as date_parser
 
 from ..models.message import Message
 
@@ -9,26 +8,31 @@ from ..models.message import Message
 class WhatsAppParser:
     """Parser for WhatsApp chat export files."""
     
-    # Pattern 1: "M/D/YY, HH:MM - Author: message" (without brackets)
-    MESSAGE_PATTERN_DASH = re.compile(
-        r'^(\d{1,2}/\d{1,2}/\d{2,4}),\s+(\d{1,2}:\d{2})\s+-\s+(.+?):\s+(.+)$'
+    _DATE = r'(\d{1,2}/\d{1,2}/\d{2,4})'
+    # 24-hour, or 12-hour with AM/PM (iOS puts a narrow no-break space before it)
+    _TIME = r'(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp]\.?\s?[Mm]\.?)?)'
+
+    # "M/D/YY, HH:MM - Author: message" and "[DD/MM/YY, HH:MM:SS] Author: message"
+    MESSAGE_PATTERN_DASH = re.compile(rf'^{_DATE},\s+{_TIME}\s+-\s+(.+?):\s+(.+)$')
+    MESSAGE_PATTERN_BRACKET = re.compile(rf'^\[{_DATE},\s+{_TIME}\]\s+(.+?):\s+(.+)$')
+    SYSTEM_PATTERN_DASH = re.compile(rf'^{_DATE},\s+{_TIME}\s+-\s+(.+)$')
+    SYSTEM_PATTERN_BRACKET = re.compile(rf'^\[{_DATE},\s+{_TIME}\]\s+(.+)$')
+
+    # Whole message only: these words also appear in normal sentences.
+    MEDIA_PATTERN = re.compile(
+        r'<?(?:(?:media|image|video|audio|sticker|gif|document|contact card) omitted'
+        r'|media omessi|media non incluso|immagine omessa|video omesso|audio omesso'
+        r'|sticker omesso|gif omessa|documento omesso|scheda contatto omessa'
+        r'|file multimediale omesso)>?'
+        r'|.* (?:document omitted|documento omesso)'
     )
-    
-    # Pattern 2: "[DD/MM/YY, HH:MM:SS] Author: message" (with brackets, Italian format)
-    MESSAGE_PATTERN_BRACKET = re.compile(
-        r'^\[(\d{1,2}/\d{1,2}/\d{2,4}),\s+(\d{1,2}:\d{2}(?::\d{2})?)\]\s+(.+?):\s+(.+)$'
+
+    # iOS writes this notice as if the group itself had sent it.
+    ENCRYPTION_NOTICES = (
+        'messages and calls are end-to-end encrypted',
+        'i messaggi e le chiamate sono crittografat',
     )
-    
-    # System pattern 1: "M/D/YY, HH:MM - System message" (without brackets)
-    SYSTEM_PATTERN_DASH = re.compile(
-        r'^(\d{1,2}/\d{1,2}/\d{2,4}),\s+(\d{1,2}:\d{2})\s+-\s+(.+)$'
-    )
-    
-    # System pattern 2: "[DD/MM/YY, HH:MM:SS] system message" (with brackets)
-    SYSTEM_PATTERN_BRACKET = re.compile(
-        r'^\[(\d{1,2}/\d{1,2}/\d{2,4}),\s+(\d{1,2}:\d{2}(?::\d{2})?)\]\s+(.+)$'
-    )
-    
+
     SYSTEM_KEYWORDS = [
         'created group',
         'added',
@@ -67,68 +71,39 @@ class WhatsAppParser:
         self.current_message = None
         
         lines = content.split('\n')
-        
-        # Skip the first 5 lines (usually group name, encryption notice, creation messages)
-        lines = lines[5:] if len(lines) > 5 else lines
-        
+        month_first = self._is_month_first(lines)
+
         for line in lines:
             line = line.strip()
             if not line:
                 continue
             
             # Remove invisible characters (like \u200e left-to-right mark)
-            line = line.replace('\u200e', '').replace('\u200f', '').replace('\u202a', '').replace('\u202c', '')
+            line = self._clean(line)
             
             # Try both message patterns
             message_match = self.MESSAGE_PATTERN_DASH.match(line) or self.MESSAGE_PATTERN_BRACKET.match(line)
             system_match = self.SYSTEM_PATTERN_DASH.match(line) or self.SYSTEM_PATTERN_BRACKET.match(line)
             
+            match = message_match or system_match
+            timestamp = match and self._parse_datetime(match[1], match[2], month_first)
+            if match and not timestamp:
+                message_match = system_match = None  # impossible date: plain text
+
+            if message_match and message_match[4].lower().startswith(self.ENCRYPTION_NOTICES):
+                message_match, system_text = None, message_match[4]
+            elif system_match:
+                system_text = system_match[3]
+
             if message_match:
                 # Save previous message if exists
                 if self.current_message:
                     self.messages.append(self.current_message)
-                
+
                 # Parse new message
-                date_str, time_str, author, content = message_match.groups()
-                timestamp = self._parse_datetime(date_str, time_str)
-                # Check for media messages - support English and Italian formats
-                content_stripped = content.strip().lower()
-                
-                # Media markers in various languages
-                MEDIA_MARKERS = [
-                    # English
-                    '<media omitted>',
-                    'media omitted',
-                    '<image omitted>',
-                    '<video omitted>',
-                    '<audio omitted>',
-                    '<sticker omitted>',
-                    '<gif omitted>',
-                    '<document omitted>',
-                    '<contact card omitted>',
-                    # Italian
-                    '<media non incluso>',
-                    'media non incluso',
-                    '<immagine omessa>',
-                    'immagine omessa',
-                    '<video omesso>',
-                    'video omesso',
-                    '<audio omesso>',
-                    'audio omesso',
-                    '<sticker omesso>',
-                    'sticker omesso',
-                    '<gif omessa>',
-                    'gif omessa',
-                    '<documento omesso>',
-                    'documento omesso',
-                    '<scheda contatto omessa>',
-                    'scheda contatto omessa',
-                    '<file multimediale omesso>',
-                    'file multimediale omesso',
-                    # Generic patterns (partial match)
-                ]
-                is_media = any(marker in content_stripped for marker in MEDIA_MARKERS)
-                
+                author, content = message_match[3], message_match[4]
+                is_media = bool(self.MEDIA_PATTERN.fullmatch(content.strip().lower()))
+
                 self.current_message = Message(
                     timestamp=timestamp,
                     author=author.strip(),
@@ -144,9 +119,8 @@ class WhatsAppParser:
                     self.current_message = None
                 
                 # Parse system message
-                date_str, time_str, system_text = system_match.groups()
-                timestamp = self._parse_datetime(date_str, time_str)
-                is_system = any(keyword in system_text for keyword in self.SYSTEM_KEYWORDS)
+                is_system = (system_text.lower().startswith(self.ENCRYPTION_NOTICES)
+                             or any(keyword in system_text for keyword in self.SYSTEM_KEYWORDS))
                 
                 if is_system:
                     # Extract author if possible (e.g., "Puccio added you")
@@ -174,79 +148,34 @@ class WhatsAppParser:
         
         return self.messages
     
-    def _parse_datetime(self, date_str: str, time_str: str) -> datetime:
-        """
-        Parse date and time strings into a datetime object.
-        
-        Handles multiple formats:
-        - "11/4/22, 18:40" (2-digit year)
-        - "11/4/2022, 18:40" (4-digit year)
-        - "04/11/22, 18:40" (European day/month/year)
-        - "04-11-2022, 18:40" (dash separator)
-        - "2022-11-04, 18:40" (ISO format)
-        - "04.11.2022, 18:40" (dot separator)
-        """
-        # Normalize separators to /
-        normalized_date = date_str.replace('-', '/').replace('.', '/')
-        
-        # Handle 2-digit years
-        parts = normalized_date.split('/')
-        if len(parts) == 3:
-            # Check if year is last or first (ISO format: YYYY/MM/DD)
-            if len(parts[0]) == 4:  # ISO format
-                year = int(parts[0])
-                month = int(parts[1])
-                day = int(parts[2])
-            else:
-                # Determine if day-first (European) or month-first (US)
-                first_num = int(parts[0])
-                second_num = int(parts[1])
-                year = int(parts[2])
-                
-                # Handle 2-digit years
-                if year < 100:
-                    if year <= 50:
-                        year += 2000
-                    else:
-                        year += 1900
-                
-                # Auto-detect format: if first number > 12, it must be day
-                # If second number > 12, first must be month
-                # Otherwise, default to day-first (European/Italian format)
-                if first_num > 12:
-                    # Day-first format (DD/MM/YYYY)
-                    day = first_num
-                    month = second_num
-                elif second_num > 12:
-                    # Month-first format (MM/DD/YYYY)
-                    month = first_num
-                    day = second_num
-                else:
-                    # Ambiguous: default to day-first (European/Italian)
-                    day = first_num
-                    month = second_num
-            
-            # Parse time
-            time_parts = time_str.replace('.', ':').split(':')
-            hour = int(time_parts[0])
-            minute = int(time_parts[1]) if len(time_parts) > 1 else 0
-            
-            try:
-                return datetime(year, month, day, hour, minute)
-            except ValueError:
-                # Invalid date (e.g., month=13), try swapping day/month
-                try:
-                    return datetime(year, day, month, hour, minute)
-                except ValueError:
-                    pass
-        
-        # Fallback: try dateutil with day-first preference
+    @staticmethod
+    def _clean(line: str) -> str:
+        """Strip the invisible direction marks WhatsApp adds."""
+        return re.sub('[\u200e\u200f\u202a\u202c]', '', line.strip()).strip()
+
+    def _is_month_first(self, lines: List[str]) -> bool:
+        """One date order per export: the first unambiguous date decides it."""
+        for line in lines:
+            header = re.match(r'\[?(\d{1,2})/(\d{1,2})/\d{2,4},', self._clean(line))
+            if header:
+                if int(header[1]) > 12:
+                    return False
+                if int(header[2]) > 12:
+                    return True
+        return False  # nothing to go on: day first (European)
+
+    def _parse_datetime(self, date_str: str, time_str: str, month_first: bool) -> Optional[datetime]:
+        first, second, year = map(int, date_str.split('/'))
+        month, day = (first, second) if month_first else (second, first)
+        if year < 100:
+            year += 2000 if year <= 50 else 1900
+
+        hour, minute = map(int, re.findall(r'\d+', time_str)[:2])
+        half = re.search(r'[AaPp](?=\.?\s?[Mm])', time_str)
+        if half:
+            hour = hour % 12 + (12 if half[0] in 'Pp' else 0)
+
         try:
-            datetime_str = f"{date_str} {time_str}"
-            dt = date_parser.parse(datetime_str, dayfirst=True)
-            return dt
-        except (ValueError, AttributeError):
-            # Last resort: return current time
-            return datetime.now()
-
-
+            return datetime(year, month, day, hour, minute)
+        except ValueError:
+            return None

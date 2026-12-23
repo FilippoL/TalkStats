@@ -2,7 +2,7 @@
 
 > Ever wondered who sends the most messages in your group chat? Or what time your friends are most active? Maybe you're curious about your group's favorite emojis? Well, wonder no more!
 
-A full-stack web app that turns your boring WhatsApp chat exports into beautiful, insightful analytics. No login required, no data stored on servers - just pure chat analysis goodness.
+A full-stack web app that turns your boring WhatsApp chat exports into beautiful, insightful analytics. No login required. Uploaded chats are stored on the server for up to 1 hour.
 
 **Live Demo: [whatsapp-analyzer-446573060004.europe-west1.run.app](https://whatsapp-analyzer-446573060004.europe-west1.run.app)**
 
@@ -67,7 +67,6 @@ Because science.
 - **Python 3.11+** - Because we're not animals
 - **emoji** - Comprehensive emoji detection library
 - **pandas & numpy** - Data crunching
-- **python-dateutil** - Date parsing wizardry
 - **Pydantic** - Data validation that doesn't suck
 
 ### Frontend
@@ -124,12 +123,12 @@ The Vite dev server proxies `/api/*` requests to the backend automatically.
 ### Development with Docker Compose
 
 ```bash
-# Start all services (Redis, Backend, Frontend)
+# Start all services (Firestore emulator, Backend, Frontend)
 docker-compose -f docker-compose.dev.yml up
 
 # Backend at http://localhost:8000
 # Frontend at http://localhost:3000
-# Redis at localhost:6379
+# Firestore emulator at localhost:8080
 ```
 
 ### Local Docker Build
@@ -161,7 +160,7 @@ WhatsAppConvAnalyzer/
 │   │   ├── parsers/
 │   │   │   └── whatsapp.py     # Chat parser (dual format support)
 │   │   ├── services/
-│   │   │   ├── redis_client.py # Redis session storage
+│   │   │   ├── firestore_client.py # Firestore session storage
 │   │   │   ├── emoji_analysis.py # Emoji detection and statistics
 │   │   │   ├── statistics.py   # Stats calculation + Bestemmiometro
 │   │   │   ├── word_analysis.py # Word frequency
@@ -189,7 +188,7 @@ WhatsAppConvAnalyzer/
 ├── data/                        # Wordlists (bestemmie, swearwords)
 ├── memory-bank/                 # AI assistant context
 ├── Dockerfile                   # Production build
-├── docker-compose.dev.yml       # Dev environment with Redis
+├── docker-compose.dev.yml       # Dev environment with Firestore emulator
 └── cloudbuild.yaml              # Google Cloud Build config
 ```
 
@@ -213,7 +212,7 @@ WhatsAppConvAnalyzer/
 > **Tip:** You can upload the `.zip` file directly - no need to unzip it first!
 
 ### Supported Formats
-The parser handles multiple WhatsApp export formats:
+The parser handles these WhatsApp export formats, with 12 or 24 hour times. The date order (day or month first) is decided once per file and defaults to day first:
 
 ```
 # Dash format (common in English exports)
@@ -225,7 +224,6 @@ The parser handles multiple WhatsApp export formats:
 # Also handles:
 - 2-digit and 4-digit years (23 or 2023)
 - With or without seconds
-- Various date separators
 ```
 
 ---
@@ -260,7 +258,7 @@ The parser handles multiple WhatsApp export formats:
 
 ### 1. Parsing
 The WhatsApp parser uses dual regex patterns to handle both dash and bracket formats. It:
-- Skips the first 5 lines (group name/encryption notice)
+- Treats the encryption notice as a system message
 - Detects system messages (joins, leaves, etc.)
 - Detects media messages (in both English and Italian)
 - Handles multi-line messages
@@ -279,7 +277,15 @@ Aggregates data by:
 - Bestemmiometro (Italian blasphemies with no-space variants)
 
 ### 4. Session Storage
-Sessions are stored in Redis (Upstash or Memorystore) with automatic 1-hour expiration. Each user gets a unique session ID - your data is isolated and automatically deleted after the TTL. Privacy by design!
+Sessions and share links are stored in Google Firestore with an `expires_at` timestamp 1 hour ahead. Deletion relies on a Firestore TTL policy, set once per project for each collection:
+
+```bash
+for c in sessions messages shares; do
+  gcloud firestore fields ttls update expires_at --collection-group=$c --enable-ttl
+done
+```
+
+Firestore removes expired documents in the background, typically within 24 hours. The app stops serving them as soon as they expire.
 
 ---
 
@@ -306,7 +312,6 @@ MIT - Do whatever you want with it.
 - [emoji](https://github.com/carpedm20/emoji) for comprehensive emoji detection
 - [Recharts](https://recharts.org/) for beautiful charts
 - [FastAPI](https://fastapi.tiangolo.com/) for making Python APIs fun
-- [Upstash](https://upstash.com/) for serverless Redis with amazing free tier
 - [Rattlyy/bestemmiometro](https://github.com/Rattlyy/bestemmiometro) for the comprehensive bestemmie.txt wordlist
 - My Italian friends for... inspiring the Bestemmiometro feature
 

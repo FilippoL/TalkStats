@@ -2,7 +2,7 @@
 
 > Ever wondered who sends the most messages in your group chat? Or what time your friends are most active? Maybe you're curious about your group's favorite emojis? Well, wonder no more!
 
-A full-stack web app that turns your boring WhatsApp chat exports into beautiful, insightful analytics. No login required. Uploaded chats are stored on the server for up to 1 hour.
+A full-stack web app that turns your boring WhatsApp chat exports into beautiful, insightful analytics. No login required. The chat is analysed in your browser; only a shared report is stored on the server, for 1 hour.
 
 **Live Demo: [whatsapp-analyzer-446573060004.europe-west1.run.app](https://whatsapp-analyzer-446573060004.europe-west1.run.app)**
 
@@ -211,7 +211,7 @@ PRs welcome! Some ideas:
 - [ ] More WhatsApp export format support
 - [x] ~~Export to PDF~~ ✅ Done!
 - [x] ~~Share links~~ ✅ Done!
-- [ ] Dark mode
+- [x] Dark mode
 - [ ] More languages for stopwords/sentiment
 - [x] ~~Unit tests~~ ✅ Started! (emoji analysis test suite added)
 
